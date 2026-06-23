@@ -59,59 +59,89 @@ def _detect_jenkins_url(zip_path: str) -> str:
     return _JENKINS_GENERIC_URL
 
 
+def _run_pipeline(dir_path: str, compare_configs: bool = False) -> dict:
+    """
+    Execute the validation pipeline against an already-extracted directory.
+
+    This is the shared core used by both run_validation() (ZIP upload) and
+    run_validation_from_dir() (local working copy).  It has no knowledge of
+    where the directory came from and performs no cleanup.
+
+    Pipeline stages:
+      1. Scan .bwp / .bwm files — hybrid XML + regex extraction.
+      2. Scan resource files   — XML <substitutionBindings> extraction.
+      3. Scan .substvar file   — build the authoritative token reference set.
+      4. Read YAML ConfigMaps  — grouped by environment (dev/sit/uat/prod).
+      5. Validate:             — SUBSTVAR check (global) + per-env config check
+                                 + Fortanix password governance
+                                 + unused token detection.
+      6. Build and return the structured report dict.
+    """
+    process_by_file  = scan_process_files(dir_path)
+    resource_by_file = scan_resource_files(dir_path)
+    substvar_tokens  = scan_substvar_file(dir_path)
+    env_config       = read_env_configs(dir_path)
+
+    all_process  = collect_all_process_tokens(process_by_file)
+    all_resource = collect_all_resource_tokens(resource_by_file)
+
+    validation = compare(
+        all_process, all_resource, substvar_tokens, env_config,
+        compare_configs=compare_configs,
+    )
+    report = build_report(
+        process_by_file, resource_by_file, substvar_tokens, env_config, validation
+    )
+
+    # Attach protocol detection data for the API layer.
+    # process_activities — Layer 1 activity matching
+    # resource_bw_types  — Layer 2b BW resource type signals
+    report["process_activities"] = scan_process_activities(dir_path)
+    report["resource_bw_types"]  = scan_resource_bw_types(dir_path)
+
+    return report
+
+
 def run_validation(zip_path: str, compare_configs: bool = False) -> dict:
     """
     Execute the full validation pipeline for a BWCE project ZIP.
 
-    Pipeline stages:
-      1. Extract ZIP to a temp directory.
-      2. Scan .bwp / .bwm files — hybrid XML + regex extraction.
-      3. Scan resource files   — XML <substitutionBindings> extraction.
-      4. Scan .substvar file   — build the authoritative token reference set.
-      5. Read YAML ConfigMaps  — grouped by environment (dev/sit/uat/prod).
-      6. Validate:             — SUBSTVAR check (global) + per-env config check
-                                 + Fortanix password governance
-                                 + unused token detection.
-      7. Build and return the structured report dict.
+    Extracts the ZIP to a temp directory, delegates to _run_pipeline(), then
+    always cleans up the temp directory regardless of success or failure.
 
     Args:
         zip_path        Path to the BWCE project ZIP archive.
         compare_configs When True, cross-compares token values across environments
                         and populates "env_mismatch_summary" in the report.
-
-    The temp directory is always cleaned up, even if a stage raises.
     """
     tmp_dir = None
     try:
         tmp_dir = extract_zip(zip_path)
-
-        process_by_file  = scan_process_files(tmp_dir)
-        resource_by_file = scan_resource_files(tmp_dir)
-        substvar_tokens  = scan_substvar_file(tmp_dir)
-        env_config       = read_env_configs(tmp_dir)
-
-        all_process  = collect_all_process_tokens(process_by_file)
-        all_resource = collect_all_resource_tokens(resource_by_file)
-
-        validation = compare(
-            all_process, all_resource, substvar_tokens, env_config,
-            compare_configs=compare_configs,
-        )
-        report = build_report(
-            process_by_file, resource_by_file, substvar_tokens, env_config, validation
-        )
-
-        # Attach protocol detection data for the API layer.
-        # process_activities — Layer 1 activity matching
-        # resource_bw_types  — Layer 2b BW resource type signals
-        report["process_activities"] = scan_process_activities(tmp_dir)
-        report["resource_bw_types"]  = scan_resource_bw_types(tmp_dir)
-
-        return report
-
+        return _run_pipeline(tmp_dir, compare_configs=compare_configs)
     finally:
         if tmp_dir:
             shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def run_validation_from_dir(dir_path: str, compare_configs: bool = False) -> dict:
+    """
+    Execute the full validation pipeline against a local directory.
+
+    Intended for use with a local working copy (e.g. a cloned Git repository).
+    The directory is NOT modified and NOT cleaned up — the caller owns the
+    lifecycle of the directory.
+
+    Args:
+        dir_path        Absolute path to an extracted BWCE project directory.
+        compare_configs When True, cross-compares token values across environments
+                        and populates "env_mismatch_summary" in the report.
+
+    Raises:
+        ValueError  If dir_path does not exist or is not a directory.
+    """
+    if not Path(dir_path).is_dir():
+        raise ValueError(f"Not a valid directory: {dir_path}")
+    return _run_pipeline(dir_path, compare_configs=compare_configs)
 
 
 def _print_summary(report: dict) -> None:
