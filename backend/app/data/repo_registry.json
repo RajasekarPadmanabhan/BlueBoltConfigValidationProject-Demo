@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "repositories": [
+    {
+      "id": "453fb3a7-5716-48d0-b620-dd2e6bc38582",
+      "name": "ConfigFileValidator-v2",
+      "local_path": "C:\\BlueBolt-26\\AI projects\\ConfigFileValidator-v2",
+      "remote_url": "https://github.com/Rajasekar-Padmanabhan-exte_3stripes/BlueBoltConfigValidationProject.git",
+      "source": "registered",
+      "registered_at": "2026-06-24T09:13:48.081159+00:00",
+      "last_validated_at": "2026-06-24T10:13:06.355205+00:00"
+    },
+    {
+      "id": "25f4bd51-6e07-4102-9ba9-91b12eb602db",
+      "name": "wms3plekol-orderstatus-afs-tur-intrmd-pub",
+      "local_path": "C:\\BlueBolt-26\\Clone Codes\\wms3plekol-orderstatus-afs-tur-intrmd-pub",
+      "remote_url": "https://github.com/RajasekarPadmanabhan/wms3plekol-orderstatus-afs-tur-intrmd-pub.git",
+      "source": "cloned",
+      "registered_at": "2026-06-24T10:33:28.640335+00:00",
+      "last_validated_at": "2026-06-24T10:35:21.406039+00:00"
+    }
+  ]
+}

@@ -1,13 +1,14 @@
 """
-Git utility layer — local repository inspection.
+Git utility layer — local repository inspection and cloning.
 
 This module is intentionally standalone: no imports from bwce_validator,
 repo_registry, tool_settings, or any future modules.
 
-Capabilities (read-only, no repository modification):
-  1. is_git_repo()        — filesystem check, no subprocess.
-  2. get_repo_info()      — reads remote URL, branch, HEAD SHA via git CLI.
-  3. sanitize_git_error() — strips embedded credentials from git messages.
+Capabilities:
+  1. is_git_repo()         — filesystem check, no subprocess.
+  2. get_repo_info()       — reads remote URL, branch, HEAD SHA via git CLI.
+  3. sanitize_git_error()  — strips embedded credentials from git messages.
+  4. clone_repository()    — clones a GitHub repo and checks out a branch.
 
 Subprocess rules enforced throughout:
   - Argument lists only — never shell=True, never string concatenation.
@@ -202,3 +203,82 @@ def sanitize_git_error(message: str) -> str:
     # Pattern matches:  https://anything-without-space-or-@  followed by @
     # Replacement keeps only group 1 (the scheme + //).
     return re.sub(r"(https?://)([^@\s]+@)", r"\1", message)
+
+
+def clone_repository(
+    owner: str,
+    repo: str,
+    branch: str,
+    target_directory: str | Path,
+    pat: str | None = None,
+    timeout: int = 300,
+) -> str:
+    """
+    Clone a GitHub repository into <target_directory>/<repo> and return the path.
+
+    The branch is checked out during clone via --branch / --single-branch so
+    only the requested history is transferred.
+
+    PAT handling:
+        When ``pat`` is supplied it is embedded in the clone URL only for the
+        duration of the subprocess call.  It is never stored, logged, or
+        returned.  ``sanitize_git_error()`` is applied to all stderr output
+        before any message is raised, preventing accidental PAT exposure.
+
+    Args:
+        owner            GitHub organisation or user login.
+        repo             Repository name (used as the clone destination folder).
+        branch           Branch to clone and check out.
+        target_directory Parent directory — repo is cloned into
+                         <target_directory>/<repo>.
+        pat              Optional GitHub PAT for private repositories.
+        timeout          Maximum seconds to wait; read from tool_settings by
+                         the caller — never hardcoded here.
+
+    Returns:
+        Absolute path string of the cloned repository directory.
+
+    Raises:
+        GitServiceError  On clone failure, timeout, or git not found.
+    """
+    parent = Path(target_directory).resolve()
+    clone_dest = parent / repo
+
+    # PAT embedded in URL arg-list only — subprocess arg, never a string we log.
+    if pat:
+        remote_url = f"https://{pat}@github.com/{owner}/{repo}.git"
+    else:
+        remote_url = f"https://github.com/{owner}/{repo}.git"
+
+    env = os.environ.copy()
+    env["GIT_TERMINAL_PROMPT"] = "0"
+
+    try:
+        result = subprocess.run(
+            [
+                "git", "clone",
+                "--branch", branch,
+                "--single-branch",
+                remote_url,
+                str(clone_dest),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=env,
+        )
+    except FileNotFoundError:
+        raise GitServiceError(
+            "git executable not found. "
+            "Ensure git is installed and available on PATH."
+        )
+    except subprocess.TimeoutExpired:
+        raise GitServiceError(
+            f"git clone timed out after {timeout}s."
+        )
+
+    if result.returncode != 0:
+        raw = result.stderr.strip() or result.stdout.strip()
+        raise GitServiceError(sanitize_git_error(raw))
+
+    return str(clone_dest)
