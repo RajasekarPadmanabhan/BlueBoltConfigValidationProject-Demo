@@ -13,6 +13,7 @@ Run:
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .github_routes import github_router
 from .routes import router
 
 app = FastAPI(
@@ -35,6 +36,7 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(github_router)
 
 
 @app.get("/", tags=["health"])

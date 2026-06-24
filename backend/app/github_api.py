@@ -38,6 +38,25 @@ from typing import Optional
 
 import requests
 
+# ---------------------------------------------------------------------------
+# SSL — use the native OS certificate store when available.
+#
+# On Windows the native store (Windows Certificate Store) includes corporate
+# and enterprise root CAs installed by IT, which are required when the
+# network uses SSL inspection (e.g. Zscaler, Blue Coat).  Python's default
+# certifi bundle does not include these CAs, causing SSLError on those
+# networks even though a browser on the same machine succeeds.
+#
+# truststore patches the global ssl module once at import time.  If
+# truststore is not installed the import is silently skipped and certifi
+# remains in use (no functional change on networks without SSL inspection).
+# ---------------------------------------------------------------------------
+try:
+    import truststore
+    truststore.inject_into_ssl()
+except ImportError:
+    pass
+
 _GITHUB_API_BASE = "https://api.github.com"
 
 # Suitable for REST calls that return JSON quickly.
@@ -159,14 +178,26 @@ def _get(
             f"GitHub API request timed out after {_REQUEST_TIMEOUT}s. "
             "Check network connectivity or try again."
         )
-    except requests.exceptions.ConnectionError:
+    except requests.exceptions.SSLError as exc:
+        # SSLError is a subclass of ConnectionError — must be caught first.
+        # Common in corporate environments using SSL inspection proxies.
+        # str(exc) contains the URL and SSL error detail; it never contains
+        # the PAT because the PAT is only ever sent in the Authorization header.
+        raise GitHubApiError(
+            "SSL certificate verification failed connecting to api.github.com. "
+            "In corporate environments this is typically caused by an SSL "
+            "inspection proxy (e.g. Zscaler). "
+            f"Detail: {str(exc)[:400]}"
+        ) from exc
+    except requests.exceptions.ConnectionError as exc:
+        # Covers DNS failure, TCP connection refused, and proxy errors.
+        # str(exc) is safe to include — PAT is only in headers, never in URLs.
         raise GitHubApiError(
             "Could not connect to api.github.com. "
-            "Check network connectivity."
-        )
+            "Check network connectivity and proxy settings. "
+            f"Detail: {str(exc)[:400]}"
+        ) from exc
     except requests.exceptions.RequestException as exc:
-        # ConnectionError subclasses can include the URL in the message, but
-        # since we never embed PATs in URLs, the message is safe to forward.
         raise GitHubApiError(f"GitHub API request failed: {exc}") from exc
 
     _raise_for_status(response)
