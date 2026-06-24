@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import './App.css';
 
-import UploadForm      from './components/UploadForm';
-import SummaryPanel    from './components/SummaryPanel';
-import ValidationTab   from './components/ValidationTab';
-import SecurityTab     from './components/SecurityTab';
-import EnvTab          from './components/EnvTab';
-import CompareTab      from './components/CompareTab';
-import InsightsTab     from './components/InsightsTab';
-import DeploymentTab   from './components/DeploymentTab';
-import ProtocolTab     from './components/ProtocolTab';
+import UploadForm        from './components/UploadForm';
+import SummaryPanel      from './components/SummaryPanel';
+import ValidationTab     from './components/ValidationTab';
+import SecurityTab       from './components/SecurityTab';
+import EnvTab            from './components/EnvTab';
+import CompareTab        from './components/CompareTab';
+import InsightsTab       from './components/InsightsTab';
+import DeploymentTab     from './components/DeploymentTab';
+import ProtocolTab       from './components/ProtocolTab';
+import GitHubRepoManager from './components/GitHubRepoManager';
 
 const ALL_TABS = [
   { id: 'validation',   label: 'Validation'     },
@@ -164,6 +165,7 @@ function DescriptionModal({ onClose }) {
 }
 
 export default function App() {
+  const [currentView,    setCurrentView]    = useState('validator');
   const [report,         setReport]         = useState(null);
   const [loading,        setLoading]        = useState(false);
   const [error,          setError]          = useState(null);
@@ -252,76 +254,101 @@ export default function App() {
       {/* ── Description modal ─────────────────────────────────────────────── */}
       {descOpen && <DescriptionModal onClose={() => setDescOpen(false)} />}
 
-      {/* ── Upload form ────────────────────────────────────────────────────── */}
-      <UploadForm onSubmit={handleValidate} loading={loading} />
+      {/* ── Top-level view navigation ─────────────────────────────────────── */}
+      <nav className="view-nav" aria-label="Application sections">
+        <button
+          className={`view-nav-btn${currentView === 'validator' ? ' active' : ''}`}
+          onClick={() => setCurrentView('validator')}
+        >
+          ZIP Validator
+        </button>
+        <button
+          className={`view-nav-btn${currentView === 'github' ? ' active' : ''}`}
+          onClick={() => setCurrentView('github')}
+        >
+          GitHub Repository Manager
+        </button>
+      </nav>
 
-      {/* ── Error banner ───────────────────────────────────────────────────── */}
-      {error && <div className="error-banner">{error}</div>}
+      {/* ── ZIP Validator view (existing — unchanged) ─────────────────────── */}
+      {currentView === 'validator' && (
+        <>
+          {/* ── Upload form ──────────────────────────────────────────────── */}
+          <UploadForm onSubmit={handleValidate} loading={loading} />
 
-      {/* ── Loading indicator ──────────────────────────────────────────────── */}
-      {loading && <p className="loading-msg">⏳ Running validation…</p>}
+          {/* ── Error banner ─────────────────────────────────────────────── */}
+          {error && <div className="error-banner">{error}</div>}
 
-      {/* ── Results ────────────────────────────────────────────────────────── */}
-      {report && vr && (
-        <div className="animate-in">
-          <SummaryPanel summary={vr.summary} />
+          {/* ── Loading indicator ────────────────────────────────────────── */}
+          {loading && <p className="loading-msg">⏳ Running validation…</p>}
 
-          {/* Security & Governance banner — appears between summary and tabs */}
-          <GovernanceBanner vr={vr} protocolCheck={protocolCheck} />
+          {/* ── Results ──────────────────────────────────────────────────── */}
+          {report && vr && (
+            <div className="animate-in">
+              <SummaryPanel summary={vr.summary} />
 
-          <div className="tabs">
-            <div className="tab-nav" role="tablist">
-              {visibleTabs.map(t => (
-                <button
-                  key={t.id}
-                  role="tab"
-                  aria-selected={activeTab === t.id}
-                  className={`tab-btn${activeTab === t.id ? ' active' : ''}`}
-                  onClick={() => setActiveTab(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
+              {/* Security & Governance banner — appears between summary and tabs */}
+              <GovernanceBanner vr={vr} protocolCheck={protocolCheck} />
+
+              <div className="tabs">
+                <div className="tab-nav" role="tablist">
+                  {visibleTabs.map(t => (
+                    <button
+                      key={t.id}
+                      role="tab"
+                      aria-selected={activeTab === t.id}
+                      className={`tab-btn${activeTab === t.id ? ' active' : ''}`}
+                      onClick={() => setActiveTab(t.id)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* ── Tab panels ─────────────────────────────────────────── */}
+                {activeTab === 'validation' && (
+                  <ValidationTab global={vr.global} />
+                )}
+                {activeTab === 'security' && (
+                  <SecurityTab global={vr.global} />
+                )}
+                {activeTab === 'environments' && (
+                  <EnvTab environments={vr.environments} summary={vr.summary} />
+                )}
+                {activeTab === 'compare' && compareEnabled && (
+                  <CompareTab
+                    mismatches={vr.env_mismatch_summary || []}
+                    envConfig={report.env_config || {}}
+                  />
+                )}
+                {activeTab === 'protocol' && (
+                  <ProtocolTab
+                    protocolCheck={protocolCheck}
+                    processActivities={report.process_activities}
+                  />
+                )}
+                {activeTab === 'insights' && (
+                  <InsightsTab
+                    unusedTokens={vr.global.unused_tokens}
+                    totalSubstvar={report.substvar_tokens?.length ?? 0}
+                  />
+                )}
+                {activeTab === 'deployment' && (
+                  <DeploymentTab
+                    guidance={report.deployment_guidance}
+                    passed={vr.summary.validation_passed}
+                    status={vr.summary.overall_status}
+                  />
+                )}
+              </div>
             </div>
-
-            {/* ── Tab panels ──────────────────────────────────────────────── */}
-            {activeTab === 'validation' && (
-              <ValidationTab global={vr.global} />
-            )}
-            {activeTab === 'security' && (
-              <SecurityTab global={vr.global} />
-            )}
-            {activeTab === 'environments' && (
-              <EnvTab environments={vr.environments} summary={vr.summary} />
-            )}
-            {activeTab === 'compare' && compareEnabled && (
-              <CompareTab
-                mismatches={vr.env_mismatch_summary || []}
-                envConfig={report.env_config || {}}
-              />
-            )}
-            {activeTab === 'protocol' && (
-              <ProtocolTab
-                protocolCheck={protocolCheck}
-                processActivities={report.process_activities}
-              />
-            )}
-            {activeTab === 'insights' && (
-              <InsightsTab
-                unusedTokens={vr.global.unused_tokens}
-                totalSubstvar={report.substvar_tokens?.length ?? 0}
-              />
-            )}
-            {activeTab === 'deployment' && (
-              <DeploymentTab
-                guidance={report.deployment_guidance}
-                passed={vr.summary.validation_passed}
-                status={vr.summary.overall_status}
-              />
-            )}
-          </div>
-        </div>
+          )}
+        </>
       )}
+
+      {/* ── GitHub Repository Manager view (new) ─────────────────────────── */}
+      {currentView === 'github' && <GitHubRepoManager />}
+
     </div>
   );
 }

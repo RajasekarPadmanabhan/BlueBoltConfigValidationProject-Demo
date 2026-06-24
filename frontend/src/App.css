@@ -1545,3 +1545,180 @@ code, kbd {
   .env-grid { grid-template-columns: 1fr; }
   .header { flex-direction: column; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   FRONTEND A — GitHub Repository Manager
+   New classes only. Existing classes are untouched.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Top-level view navigation (ZIP Validator ↔ GitHub Repository Manager) */
+.view-nav {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 22px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-lg);
+  padding: 5px;
+  width: fit-content;
+}
+
+.view-nav-btn {
+  padding: 8px 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: var(--t-fast);
+  font-family: inherit;
+}
+.view-nav-btn:hover:not(.active) {
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+}
+.view-nav-btn.active {
+  background: linear-gradient(135deg, rgba(99, 102, 241, .22), rgba(139, 92, 246, .18));
+  color: var(--text-primary);
+  font-weight: 600;
+  border-color: rgba(99, 102, 241, .28);
+  box-shadow: 0 0 14px rgba(99, 102, 241, .14);
+}
+
+/* ─── GitHub page container ─────────────────────────────────────────────── */
+.gh-page { width: 100%; }
+
+/* ─── Search form ────────────────────────────────────────────────────────── */
+.gh-search-form {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Wider search input than the tab-level .search-input (200px) */
+.gh-search-input {
+  flex: 1;
+  min-width: 260px;
+  padding: 9px 14px;
+  font-size: 13px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-md);
+  outline: none;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  font-family: inherit;
+  transition: var(--t-fast);
+}
+.gh-search-input:focus {
+  border-color: rgba(99, 102, 241, .5);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, .10);
+}
+.gh-search-input::placeholder { color: var(--text-muted); }
+
+/* ─── Section 2 header (title + refresh button on same row) ─────────────── */
+.gh-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.gh-section-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* ─── Table wrapper — enables horizontal scroll on small viewports ───────── */
+.gh-table-wrap {
+  overflow-x: auto;
+  margin-top: 8px;
+}
+
+/* ─── Repository name cell ───────────────────────────────────────────────── */
+.gh-repo-name {
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* ─── Clickable repository link ──────────────────────────────────────────── */
+.gh-repo-link {
+  color: var(--accent-blue);
+  text-decoration: none;
+  font-weight: 500;
+  word-break: break-all;
+}
+.gh-repo-link:hover {
+  text-decoration: underline;
+  color: #93c5fd;
+}
+
+/* ─── Description cell — clamp to one line with ellipsis ─────────────────── */
+.gh-desc-cell {
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── Remote URL cell — clamp long URLs ─────────────────────────────────── */
+.gh-url-cell {
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── Search results meta line ───────────────────────────────────────────── */
+.gh-results-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+.gh-results-meta strong { color: var(--text-secondary); }
+
+/* ─── Transient info notification (Clone placeholder + future use) ───────── */
+.gh-notification {
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  border-radius: var(--r-md);
+  padding: 12px 16px;
+  color: var(--info-color);
+  font-size: 13px;
+  margin-bottom: 16px;
+  animation: fadeInUp 0.25s ease;
+}
+
+/* ─── Responsive adjustments for GitHub page ─────────────────────────────── */
+@media (max-width: 700px) {
+  .view-nav       { width: 100%; }
+  .view-nav-btn   { flex: 1; text-align: center; padding: 8px 10px; font-size: 12px; }
+  .gh-search-form { flex-direction: column; align-items: stretch; }
+  .gh-search-input{ min-width: unset; width: 100%; }
+  .gh-section-header { flex-direction: column; }
+}
+
+/* ─── Light theme overrides for GitHub page ──────────────────────────────── */
+[data-theme="light"] .view-nav {
+  background:   var(--bg-surface);
+  border-color: var(--border-default);
+}
+[data-theme="light"] .gh-search-input {
+  background:   var(--bg-elevated);
+  border-color: var(--border-default);
+  color:        var(--text-primary);
+}
+[data-theme="light"] .gh-repo-link { color: #2563eb; }
+[data-theme="light"] .gh-repo-link:hover { color: #1d4ed8; }
+[data-theme="light"] .gh-notification {
+  background:   var(--info-bg);
+  border-color: var(--info-border);
+  color:        var(--info-color);
+}
